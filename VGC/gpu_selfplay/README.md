@@ -16,10 +16,11 @@ These are historical measurements, not results from the CPU tests here.
   comparison: the small networks and hardware differed.
 - **Simulator only:** about 309,000 games/s with random moves and 65,536
   parallel battles on one A100. This excludes policy inference and training.
-- **1.4M policy against Foul Play, 1,000 games:** 61.0% (57.9–63.9) at
-  0.1 s per move and 55.2% (52.2–58.3) at 1 s. At 0.1 s the likely-moves
-  version won 62.2% (59.1–65.1), compared with 59.8% for the former policy
-  in that same job.
+- **1.4M policy against Foul Play:** 60.4% (58.2–62.5) at 0.1 s per move and
+  56.9% (54.7–59.0) at 1 s, over 2,000 games each, pooled from two jobs
+  (61.0% and 59.8%; 55.2% and 58.5%). The likely-moves version won 62.2%
+  (59.1–65.1) and 59.4% (56.3–62.4) over 1,000 games each. The gains over
+  the former policy in the same jobs, 2.4 and 0.9 points, are within noise.
 
 PokeJAX (Karten et al., COLM 2026, “Automatic Generation of High-Performance
 RL Environments”) is prior GPU work reporting higher throughput. See
