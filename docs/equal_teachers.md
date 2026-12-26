@@ -107,6 +107,20 @@ The sharpened, 4B and RL-policy-games arms have one run each. The sharpened arm 
 
 Test positions, 3,000. Both kinds of student switch less than their teacher does overall (17.3% and 23.8%), though those teacher rates come from the full data set, not these 3,000 positions. Cross-entropy is not comparable across arms because the targets differ.
 
+### Is a small network simply easier to learn from?
+
+Test: replace the search bot with a 1.4M network trained to copy it (`netM`, supervised only), relabel the same positions with that network, and sharpen its labels to the RL policy's level (power 5.89). Jobs 58445 and 58446.
+
+| Teacher, all at equal sharpness | Teacher vs Foul Play | Student's top-move match with its teacher | Student vs Foul Play |
+|---|---|---|---|
+| Foul Play | 50% by definition | 56.4% | 21.2% (one run) |
+| Small network copying Foul Play | 28.0% (25.3–30.9, 1,000 games) | **73.4%** | **21.5%** (18.1–25.3, one run) |
+| RL policy | 52.2% (2,000 games) | 58.8–60.4% | 29.0% (mean of three runs) |
+
+- The student copied this network far more accurately than either other teacher, but played no better than students of Foul Play itself. **Being easier to copy did not make a better teacher here.**
+- The RL policy's students matched their teacher less often and played better, which points toward what the moves are, not how easy they are to fit.
+- Limits: the copy network is a much weaker player than the other two, so a weak student is partly expected. One run.
+- Related observation: the copy network and the RL policy are the same size and see the same input. Copying Foul Play gave 28.0%, and self-play starting from that network gave 52.2%. So the visible information is enough to play far better than the copy did. The amounts of training differ greatly (0.9 million labeled positions against more than a billion self-play decisions), so this does not isolate the cause.
 ## What this supports
 
 - Teachers with about equal win rates can produce students with clearly different win rates, in this setup. This held in all three training runs.
@@ -115,9 +129,9 @@ Test positions, 3,000. Both kinds of student switch less than their teacher does
 
 ## What it does not support
 
-- Any claim about why. Untested ideas:
+- Any firm claim about why. Ideas:
   1. **Hidden reasoning:** the bot's choice depends on a search the student cannot see, while the policy is a direct function of nearly the same information the student gets as text.
-  2. **Simpler function:** a small network's choices may be easier to fit. The higher match (60.4% vs 56.0%) fits this but does not prove it.
+  2. **Simpler function:** a small network's choices may be easier to fit. The copy-network test above goes against this as the main reason.
   3. **Error cost:** mistakes made while copying the policy may lose fewer games.
 - That it holds for other student models, positions or games.
 - Novelty. That a stronger teacher is not always a better one is already known, and so is a near-equal-teacher case in image classification. See Related work.
@@ -149,7 +163,7 @@ In the thesis, two policies had nearly the same error but picked different regio
 
 1. **Repeat runs: done.** Jobs 58437 to 58440, using `VGC/gpu_selfplay/train_qw4s.py`.
 2. **Test the hidden reasoning idea:** compare students on positions where the bot's guesses about the hidden team agree and where they disagree.
-3. **Test the simpler function idea:** distill the search bot into a net-sized network, relabel with that network, and train Qwen on those labels.
+3. **Test the simpler function idea: done, one run.** See above. A stronger version needs a copy network that plays about as well as Foul Play.
 4. **Look inside the students:** compare what the two students represent on positions where the teachers disagree.
 
 ## Where things are
