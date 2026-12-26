@@ -6,7 +6,7 @@ Pokemon AI research across three domains: competitive battling, card-game strate
 
 | Domain | Competition | Status |
 |--------|-------------|--------|
-| **[VGC/](VGC)** | [PokéAgent Challenge — Track 1](https://pokeagent.github.io/track1.html) (NeurIPS 2025) | Mature: GRPO-trained LoRA on Pokemon Showdown |
+| **[VGC/](VGC)** | [PokéAgent Challenge — Track 1](https://pokeagent.github.io/track1.html) (NeurIPS 2025) | Active: GPU self-play net and a Qwen3-0.6B student, both tested against a strong search bot |
 | **[TCG/](TCG)** | [Pokémon TCG AI Battle](https://www.kaggle.com/competitions/pokemon-tcg-ai-battle) (Kaggle, 2026) | In progress: behavior cloning pipeline with deck matching + Elo filtering |
 | **[RPG/](RPG)** | [PokéAgent Challenge — Track 2](https://pokeagent.github.io/track2.html) (NeurIPS 2025) | Scaffolding: Pokemon Emerald speedrun agent |
 
@@ -20,15 +20,30 @@ State → Featurizer → Policy → Validated Action → Reward
 
 - **Structured state**: raw observations normalized to fixed feature vectors (VGC: markdown state blocks; TCG: board scalars + card-ID embeddings; RPG: pixel/parsed-game-state)
 - **Legal-action validation**: actions filtered to legal moves only, no illegal-action noise in training
-- **Shaped rewards**: dense per-step signals tied to game progress, not just terminal win/loss
+- **Shaped rewards**: dense per-step signals tied to game progress, not just terminal win/loss (the newer VGC self-play net learns from game results only)
 - **Episode-level evaluation**: train/val split by episode ID, not random shuffle — no information leakage inflating metrics
 - **Early stopping with patience**: per-epoch val metrics, best checkpoint saved, diverging runs auto-killed
 
 ## VGC/ — Competitive Battling
 
-GRPO-trained LoRA adapter on Qwen3-4B-Instruct. Plays Pokemon Showdown battles through `poke-env` WebSocket client. Dense shaped reward (damage dealt/taken, knockouts, type effectiveness, anti-stall step penalty). Deployed as a Hugging Face Space with Gradio battle replay viewer.
+Two players for Gen 4 random battles on Pokémon Showdown, a two-player game with hidden information and simultaneous moves:
 
-[Live demo →](https://huggingface.co/spaces/Atharva2099/Hardread) | [Model weights →](https://huggingface.co/Atharva2099/openenv-smogon-rl)
+- **net:** a 1.4M-parameter Transformer. It first learns to copy a search bot, then improves by playing itself in our own GPU simulator.
+- **qwen:** Qwen3-0.6B with a LoRA adapter, taught by the net.
+
+Win rates against [Foul Play](https://github.com/pmariglia/foul-play), a strong open-source search bot (95% intervals):
+
+| Player | Foul Play gets 0.1 s per move | Foul Play gets 1 s per move |
+|---|---|---|
+| net | **60.4%** (58.2–62.5), 2,000 games | **56.9%** (54.7–59.0), 2,000 games |
+| qwen | **52.6%** (48.2–56.9), 500 games, one training run | not tested |
+
+- **Simulator:** written in JAX. It matched Showdown on every turn in 99.8% of 15,936 test games. Full training runs at up to about 124,000 decisions/s on one A100 with a smaller network, and 45,000–83,000 with the 1.4M one.
+- **Teacher comparison:** the net and Foul Play were about equally strong when they labeled the same positions, but students taught by the net won more: 29.0% against 19.4%, averaged over three training runs each.
+
+Read more: [code and results](VGC/gpu_selfplay/README.md) · [teacher comparison](docs/equal_teachers.md) · [log of every run](docs/run_log.md). Trained weights for these two players are not published yet.
+
+**Earlier work:** an OpenEnv environment and a GRPO-trained Qwen3-4B adapter. In our later benchmark that adapter won 4% of 50 games against a scripted bot (SimpleHeuristics), so it is kept as a demo only. [Live demo](https://huggingface.co/spaces/Atharva2099/Hardread) | [GRPO weights](https://huggingface.co/Atharva2099/openenv-smogon-rl) | [details](VGC/README.md)
 
 ## TCG/ — Trading Card Game
 
@@ -63,7 +78,8 @@ Shared documentation covering agent rules, orchestration patterns, and cross-dom
 git clone https://github.com/Atharva2099/Hardread.git
 cd Hardread
 
-# VGC — needs local Pokemon Showdown on port 8000
+# VGC (earlier GRPO environment) — needs local Pokemon Showdown on port 8000
+# For the GPU self-play code, see VGC/gpu_selfplay/README.md
 cd VGC && pip install -e . && python examples/run_single_episode.py
 
 # TCG — needs Kaggle CLI + Docker
