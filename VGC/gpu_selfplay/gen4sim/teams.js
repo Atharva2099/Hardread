@@ -1,0 +1,6 @@
+// node teams.js <showdown> <out.jsonl> <n> <seed>   random-battle teams exactly as Showdown builds them
+const fs=require('fs'),path=require('path');const [,,root,out,N,S0]=process.argv;const {Battle}=require(path.join(root,'dist/sim'));const G=JSON.parse(fs.readFileSync(path.join(__dirname,'gen4.json')));
+const ix=a=>Object.fromEntries(a.map((x,i)=>[x,i]));const T=ix(G.types),M=ix(G.moves.map(m=>m.id)),A=ix(G.abilities),I=ix(G.items),SP=ix(G.species);const need=(m,k)=>{if(!(k in m))throw new Error('unknown '+k);return m[k]};
+const mon=p=>[need(SP,p.baseSpecies.id),p.level,{M:1,F:2}[p.gender]||0,p.maxhp,...['atk','def','spa','spd','spe'].map(k=>p.baseStoredStats[k]),...[0,1,2,3].map(i=>p.baseMoveSlots[i]?need(M,p.baseMoveSlots[i].id):0),T[p.baseHpType]??0,p.baseHpPower||70,need(A,p.baseAbility),p.item?need(I,p.item):0];
+const fd=fs.openSync(out,'w');let buf=[],bad=0;for(let n=0;n<+N;n++){try{const b=new Battle({formatid:'gen4randombattle',seed:[+S0,n,13,17]});b.setPlayer('p1',{name:'A'});b.setPlayer('p2',{name:'B'});for(const s of b.sides)buf.push(JSON.stringify([...s.pokemon].sort((x,y)=>s.team.indexOf(x.set)-s.team.indexOf(y.set)).map(mon)))}catch(e){bad++;if(bad<3)console.log(e.message)}if(buf.length>500){fs.writeSync(fd,buf.join('\n')+'\n');buf=[]}}
+if(buf.length)fs.writeSync(fd,buf.join('\n')+'\n');console.log('teams',2*N,'bad',bad);
