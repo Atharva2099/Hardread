@@ -24,6 +24,10 @@ Competitive Pokemon has hidden information, constrained legal actions, long-term
 
 > **[Try the live demo](https://huggingface.co/spaces/Atharva2099/Hardread)** — watch a GRPO-trained model play a full battle turn by turn.
 
+## Latest work: GPU self-play
+
+We now train a small network by self-play in our own GPU simulator, then use it to teach Qwen3-0.6B. See the [code and results](gpu_selfplay/README.md), the [log of every run](../docs/run_log.md) and the [teacher comparison](../docs/equal_teachers.md). The sections below describe the earlier GRPO environment.
+
 ## Quick Start
 
 ```bash

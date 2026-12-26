@@ -4,6 +4,11 @@ Decided 2026-11-13: **Goal A, the strongest agent by any method**, approached as
 RL learning path: basics first, then scale. LLMs come later, as one candidate among
 several. Every result is judged by **smogon-bench-v1** (`benchmarks/SMOGON_BENCH_V1.md`).
 
+**Update 2026-12-26:** the work moved to copying Foul Play, then self-play in our own GPU
+simulator. The main net now wins 60.4% against Foul Play at 0.1 s per move and 56.9% at 1 s,
+which passes milestone M4. This plan is kept as written; see the
+[run log](../docs/run_log.md) for what was actually done.
+
 Side studies (interp etc.) live in `RESEARCH_IDEAS.md` and are **not** on the
 critical path until we have a model worth studying.
 

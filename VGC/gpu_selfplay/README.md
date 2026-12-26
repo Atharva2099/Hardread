@@ -21,6 +21,12 @@ These are historical measurements, not results from the CPU tests here.
   (61.0% and 59.8%; 55.2% and 58.5%). The likely-moves version won 62.2%
   (59.1–65.1) and 59.4% (56.3–62.4) over 1,000 games each. The gains over
   the former policy in the same jobs, 2.4 and 0.9 points, are within noise.
+- **Qwen3-0.6B against Foul Play:** 52.6% (48.2–56.9) at 0.1 s per move, 500
+  games, one training run on 3.0M self-play positions labeled by the 1.4M
+  policy. It chose the policy's top move on 71.5% of test positions. Not
+  tested at 1 s.
+
+Every run, including failed ones, is in the [run log](../../docs/run_log.md).
 
 PokeJAX (Karten et al., COLM 2026, “Automatic Generation of High-Performance
 RL Environments”) is prior GPU work reporting higher throughput. See

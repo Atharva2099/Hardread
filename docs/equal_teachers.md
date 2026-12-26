@@ -1,6 +1,6 @@
 # Same strength, different teachers: distilling two game-playing teachers into Qwen3
 
-Written 2026-12-25 from the code and job logs. Status: internal, unpublished. Updated 2026-12-26 with repeat runs: three training runs for each of the two main arms, one for the others.
+Written 2026-12-25 from the code and job logs. Status: internal, unpublished. Updated 2026-12-26 with repeat runs (three training runs for each of the two main arms, one for the others) and the larger self-play data runs. Every job is listed in [run_log.md](run_log.md).
 
 ## Summary
 
@@ -45,7 +45,7 @@ The policy's top move matched the move the search bot played in **51.8%** of pos
 - Split by game: train 0–2399, validation from 2400–2499 (800 positions), test from 2500–2599 (3,000 positions).
 - The input text, game outcomes and splits are the same files in both arms. Only the move labels differ.
 
-## Training (same in every arm)
+## Training (same in every 0.6B arm)
 
 | Setting | Value |
 |---|---|
@@ -53,7 +53,7 @@ The policy's top move matched the move the search bot played in **51.8%** of pos
 | Output | one forward pass, softmax over option letters |
 | Loss | cross-entropy to the teacher's distribution + 0.25 × MSE on game outcome (value head) |
 | LoRA | rank 32, alpha 32, all attention and MLP projections |
-| Optimizer | AdamW, lr 2e-4 (value head 1e-3), 50-step warmup, cosine to 5%, clip 1.0 |
+| Optimizer | AdamW, lr 2e-4 (value head 1e-3; the 4B arm used half of both), 50-step warmup, cosine to 5%, clip 1.0 |
 | Batch, steps | 32, 5,660 steps (one pass) |
 | Checkpoint | lowest validation cross-entropy |
 | Seed | 0 in the first runs, 1 and 2 in the repeats |
@@ -97,6 +97,7 @@ Three training runs per arm. Only the training randomness changed (LoRA and valu
 Mean gap against Foul Play: **9.5 points** (Welch 95% CI about 4 to 15, with only three runs per arm). The first runs alone gave 11.3, so use the means. The lowest RL policy run beats the highest search bot run against all three opponents.
 
 The sharpened, 4B and RL-policy-games arms have one run each. The sharpened arm (21.2%) and the 4B arm (21.0%) both fall inside the range of the three 0.6B search bot runs, so neither shows a clear gain over them.
+
 ### How well each student copied its teacher
 
 | Arm | Top-move match with its teacher | Cross-entropy | Student switch rate |
@@ -121,11 +122,24 @@ Test: replace the search bot with a 1.4M network trained to copy it (`netM`, sup
 - The RL policy's students matched their teacher less often and played better, which points toward what the moves are, not how easy they are to fit.
 - Limits: the copy network is a much weaker player than the other two, so a weak student is partly expected. One run.
 - Related observation: the copy network and the RL policy are the same size and see the same input. Copying Foul Play gave 28.0%, and self-play starting from that network gave 52.2%. So the visible information is enough to play far better than the copy did. The amounts of training differ greatly (0.9 million labeled positions against more than a billion self-play decisions), so this does not isolate the cause.
+
+### More positions from the RL policy
+
+The same student and settings, trained on larger sets of self-play positions. Half of those games are the teacher against itself, half against the weaker early net. One training run each, 500 games per opponent, Foul Play at 100 ms per move.
+
+| Positions | Teacher | vs Foul Play (95% CI) | vs SimpleHeuristics | vs early net | Move match with teacher | Job |
+|---|---|---|---|---|---|---|
+| 181k | run B | 30.9% (27.0–35.1) | 84.5% | 63.1% | 61.0% | 58394 |
+| 1.0M | run B | 40.3% (36.1–44.7) | 89.3% | 76.6% | 70.2% | 58395 |
+| 3.0M | `sim_M_lam1500` | **52.6%** (48.2–56.9) | 91.7% | 82.4% | 71.5% | 58433 |
+
+From 181k to 1.0M only the amount of data changed. The 3.0M run also used a stronger teacher (60.4% against Foul Play, 2,000 games), so its gain cannot be credited to data alone. There is no matching test with this many Foul Play labels, so this table does not compare teachers.
+
 ## What this supports
 
 - Teachers with about equal win rates can produce students with clearly different win rates, in this setup. This held in all three training runs.
 - Sharpness does not appear to explain the gap (one run).
-- Changing the teacher helped more than using a 4B student (one 4B run).
+- Changing the teacher helped more than using a 4B student (one 4B run, at half the learning rate).
 
 ## What it does not support
 
@@ -155,6 +169,7 @@ Checked 2026-12-25 against the arXiv full text of each paper, relevant passages 
 - **Was the student already closer to the RL policy?** Not by training loss. Before training, cross-entropy on the 800 validation positions was 3.052 for the search bot's labels and 3.054 for the RL policy's. This is a rough check and does not measure how easy each label set is to learn.
 - **Equal strength was only measured head to head.** The two teachers have not been compared against the same third opponents. The students have: the RL policy's student also did better against SimpleHeuristics (83.5% vs 77.6%) and the early net (62.4% vs 48.7%).
 - **All shared positions came from the search bot's games.** Both arms saw the same positions, but the result may differ on positions from other players.
+
 ## Link to the thesis
 
 In the thesis, two policies had nearly the same error but picked different regions in about 56% of decisions. Here, two teachers have nearly the same win rate but differ in 48.2% of positions, and that difference matters for what a student learns. Shared question: what does a final score hide about a model?
@@ -175,3 +190,5 @@ Code paths are relative to the repository root. Run paths are relative to the ex
 - Teacher: `runs/sim_M_ctl500/net/net.npz`
 - Code: `VGC/gpu_selfplay/rate.py`, `VGC/gpu_selfplay/sharpen.py`, `VGC/gpu_selfplay/text_short.py`, `VGC/gpu_selfplay/train_qw4.py`, `VGC/gpu_selfplay/train_qw4s.py`, `VGC/gpu_selfplay/relabel.slurm`, `VGC/gpu_selfplay/sharpen.slurm`, `VGC/gpu_selfplay/qwen4.slurm`, `VGC/gpu_selfplay/qwen4s.slurm`
 - Repeat runs: `runs/qw6_06b_{bot,net}_s{1,2}`
+- Copy-network test: `runs/qw6_06b_copy_s0`, `runs/fp_copynet`
+- Larger data: `runs/qwnet_data1`, `runs/qwnet_data3`, `runs/qw5_06b_net1m`, `runs/qw5_06b_net3m`
