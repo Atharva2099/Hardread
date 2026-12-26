@@ -1,10 +1,10 @@
 # Same strength, different teachers: distilling two game-playing teachers into Qwen3
 
-Written 2026-12-25 from the code and job logs. Status: internal, unpublished, one training run per arm.
+Written 2026-12-25 from the code and job logs. Status: internal, unpublished. Updated 2026-12-26 with repeat runs: three training runs for each of the two main arms, one for the others.
 
 ## Summary
 
-Two teachers of about equal playing strength labeled the same 181,138 positions. Two copies of the same student (Qwen3-0.6B, LoRA) were trained on them with identical settings. The student taught by the search bot beat that bot in 17.5% of 500 games. The student taught by the RL policy won 28.8%. Matching the sharpness of the search bot's labels to the RL policy's gave 21.2%, so label sharpness alone does not account for the gap.
+Two teachers of about equal playing strength labeled the same 181,138 positions. Two copies of the same student (Qwen3-0.6B, LoRA) were trained on them with identical settings. Over three training runs each, students taught by the search bot beat that bot in 19.4% of games on average, and students taught by the RL policy won 29.0%. Matching the sharpness of the search bot's labels to the RL policy's gave 21.2% in one run, so label sharpness alone does not appear to account for the gap.
 
 The cause is not known.
 
@@ -56,11 +56,11 @@ The policy's top move matched the move the search bot played in **51.8%** of pos
 | Optimizer | AdamW, lr 2e-4 (value head 1e-3), 50-step warmup, cosine to 5%, clip 1.0 |
 | Batch, steps | 32, 5,660 steps (one pass) |
 | Checkpoint | lowest validation cross-entropy |
-| Seed | fixed at 0 in the script |
+| Seed | 0 in the first runs, 1 and 2 in the repeats |
 
 ## Results
 
-500 games per opponent, Foul Play at 100 ms per move. No failed games.
+First run of each arm. 500 games per opponent, Foul Play at 100 ms per move. No failed games.
 
 | Arm | Student | Positions | vs Foul Play (95% CI) | vs SimpleHeuristics | vs early net | Job |
 |---|---|---|---|---|---|---|
@@ -82,8 +82,21 @@ Approximate tests on the Foul Play win rates (two-proportion z, not corrected fo
 | RL policy labels (0.6B) vs search bot labels (4B) | +7.8 | about 2.5 to 13.1 | 2.9 |
 | RL policy's own games vs same positions | +2.1 | about -3.6 to 7.8 | 0.7 |
 
-These cover randomness in the test games only. They do not cover randomness between training runs.
+These cover randomness in the test games only. They do not cover randomness between training runs, which the repeat runs below address for the two main arms.
 
+### Repeat runs
+
+Three training runs per arm. Only the training randomness changed (LoRA and value head initialization, option shuffling, batch order). Data, splits and test setup were the same. 500 games per opponent per run.
+
+| Opponent | Search bot labels: runs | Mean | RL policy labels: runs | Mean |
+|---|---|---|---|---|
+| **Foul Play, 100 ms** | 17.5, 18.7, 22.1 | **19.4%** | 28.8, 28.2, 29.9 | **29.0%** |
+| Early net | 48.7, 49.6, 50.7 | 49.7% | 62.4, 59.9, 64.7 | 62.3% |
+| SimpleHeuristics | 77.6, 79.8, 77.7 | 78.4% | 83.5, 84.1, 84.1 | 83.9% |
+
+Mean gap against Foul Play: **9.5 points** (Welch 95% CI about 4 to 15, with only three runs per arm). The first runs alone gave 11.3, so use the means. The lowest RL policy run beats the highest search bot run against all three opponents.
+
+The sharpened, 4B and RL-policy-games arms have one run each. The sharpened arm (21.2%) and the 4B arm (21.0%) both fall inside the range of the three 0.6B search bot runs, so neither shows a clear gain over them.
 ### How well each student copied its teacher
 
 | Arm | Top-move match with its teacher | Cross-entropy | Student switch rate |
@@ -96,9 +109,9 @@ Test positions, 3,000. Both kinds of student switch less than their teacher does
 
 ## What this supports
 
-- Teachers with about equal win rates can produce students with clearly different win rates, in this setup.
-- Sharpness explains at most part of the gap.
-- In these runs, changing the teacher helped more than using a 4B student.
+- Teachers with about equal win rates can produce students with clearly different win rates, in this setup. This held in all three training runs.
+- Sharpness does not appear to explain the gap (one run).
+- Changing the teacher helped more than using a 4B student (one 4B run).
 
 ## What it does not support
 
@@ -106,7 +119,7 @@ Test positions, 3,000. Both kinds of student switch less than their teacher does
   1. **Hidden reasoning:** the bot's choice depends on a search the student cannot see, while the policy is a direct function of nearly the same information the student gets as text.
   2. **Simpler function:** a small network's choices may be easier to fit. The higher match (60.4% vs 56.0%) fits this but does not prove it.
   3. **Error cost:** mistakes made while copying the policy may lose fewer games.
-- That it holds across training seeds, student models, or other games.
+- That it holds for other student models, positions or games.
 - Novelty. That a stronger teacher is not always a better one is already known, and so is a near-equal-teacher case in image classification. See Related work.
 
 ## Related work
@@ -134,7 +147,7 @@ In the thesis, two policies had nearly the same error but picked different regio
 
 ## Next experiments, in order
 
-1. **Repeat runs (queued 2026-12-25):** seeds 1 and 2 for the search bot arm (jobs 58437, 58439) and the RL policy arm (58438, 58440). `VGC/gpu_selfplay/train_qw4s.py` is `VGC/gpu_selfplay/train_qw4.py` with a seed setting that changes the LoRA and value head initialization, option shuffling and batch order. Data, splits and test setup are unchanged.
+1. **Repeat runs: done.** Jobs 58437 to 58440, using `VGC/gpu_selfplay/train_qw4s.py`.
 2. **Test the hidden reasoning idea:** compare students on positions where the bot's guesses about the hidden team agree and where they disagree.
 3. **Test the simpler function idea:** distill the search bot into a net-sized network, relabel with that network, and train Qwen on those labels.
 4. **Look inside the students:** compare what the two students represent on positions where the teachers disagree.
