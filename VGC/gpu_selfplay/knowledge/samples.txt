@@ -1,0 +1,63 @@
+suicune: Water. Base stats: hp 100 atk 75 def 115 spa 90 spd 115 spe 85. Abilities: pressure.
+
+wigglytuff: Normal. Base stats: hp 140 atk 70 def 45 spa 75 spd 50 spe 45. Abilities: cutecharm.
+
+hoothoot: Normal/Flying. Base stats: hp 60 atk 30 def 30 spa 36 spd 56 spe 50. Abilities: insomnia, keeneye.
+
+seaking: Water. Base stats: hp 80 atk 92 def 65 spa 65 spd 80 spe 68. Abilities: swiftswim, waterveil.
+
+tailwind: Flying Status, base power 0, accuracy no check. For 3 turns, allies' Speed is doubled.
+
+miracleeye: Psychic Status, base power 0, accuracy no check. Psychic hits Dark. Evasiveness ignored.
+
+megapunch: Normal Physical, base power 80, accuracy 85%. No additional effect.
+
+iciclespear: Ice Physical, base power 10, accuracy 100%. Hits 2-5 times in one turn.
+
+item mysticwater: Holder's Water-type attacks have 1.2× power.
+
+item rarebone: No competitive use other than when used with Fling.
+
+item rockincense: Holder's Rock-type attacks have 1.2× power.
+
+ability drought: On switch-in, this Pokemon summons Sun.
+
+ability damp: Prevents Explosion/Self-Destruct/Aftermath while this Pokemon is active.
+
+Normal vs pure Normal: 1x by type.
+
+Electric vs pure Water: 2x by type.
+
+Electric vs pure Rock: 1x by type.
+
+How much does Water do against pure Ice by typing alone?
+A 0
+B 1
+C 0.5
+D 2
+Answer:
+B
+
+What is parasect's first type?
+A Bug
+B Rock
+C Electric
+D Fighting
+Answer:
+A
+
+What type is the move splash?
+A Dragon
+B Normal
+C Fire
+D Ice
+Answer:
+B
+
+What is graveler's first type?
+A Steel
+B Rock
+C Grass
+D Normal
+Answer:
+B
