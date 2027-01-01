@@ -35,6 +35,10 @@ def row(p, foe, own, there):
     f = lambda *x: jnp.stack([jnp.asarray(v, jnp.float32) for v in x])
     r = jnp.concatenate([f(SPI[p["sp"]], ITI[p["it"]], ABI[p["ab"]], p["ty"][0], p["ty"][1], p["sti"], 1.0, own, p["act"], p["faint"], p["frac"], p["lvl"] / 100), p["base"] / 150, f(speed(p) / 400), p["b"] / 6, p["ef"].astype(jnp.float32), f(inc / 4, out, jnp.minimum(p["sc"], 8) / 8), ms.reshape(-1)])
     return W(there, r, 0.0)
+def sheet(s, i):
+    """Our own stat screen, which view() leaves out: active then bench (view()'s order), each max HP, Atk, Def, SpA, SpD, Spe before boosts (0 if fainted); then the PP of the four move slots (-1 where the game shows none)."""
+    s = E.S(s); ix = jnp.arange(6); o = jnp.concatenate([s.ai[i][None], jnp.argsort(W(ix == s.ai[i], 99, ix))[:5]]); st = jnp.concatenate([s.t_mhp[i, o][:, None], s.t_st[i, o]], 1)
+    lk = (s.rech[i] > 0) | (s.chg[i] > 0) | (s.lkd[i] > 0) | ~E.usable(s)[i].any(); return jnp.concatenate([W(s.t_hp[i, o][:, None] > 0, st, 0).reshape(-1), W((s.phase == 0) & ~lk & (s.mv[i] > 0), s.pp[i], -1)]).astype(jnp.float32)
 def view(s, i):
     """-> (obs vector, legal mask[9], action map[9] -> engine action)"""
     s = E.S(s); f = 1 - i; ix = jnp.arange(6); bench = jnp.argsort(W(ix == s.ai[i], 99, ix))[:5]; me, op = mon(s, i, s.ai[i], True), mon(s, f, s.ai[f], False)

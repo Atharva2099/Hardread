@@ -10,6 +10,7 @@ def teams(path):
     t = np.load(path); f = lambda a, b=None: jnp.asarray(t[:, :, a] if b is None else t[:, :, a:b]); return dict(sp=f(0), lvl=f(1), gen=f(2), mhp=f(3), st=f(4, 9), mv=f(9, 13), hpt=f(13), hpp=f(14), ab=f(15), it=f(16))
 def fresh(TM, key): i = jax.random.randint(key, (2,), 0, TM["sp"].shape[0]); return E.init({k: v[i] for k, v in TM.items()})
 view = jax.vmap(lambda s: jax.vmap(lambda i: obs.view(s, i))(SEAT))
+sheet = jax.vmap(lambda s: jax.vmap(lambda i: obs.sheet(s, i))(SEAT))
 def env_step(TM, s, a9, amap, key):
     """a9 [B,2] -> next states (finished games restart), done, result for side 0 (+1/0/-1), capped"""
     B = a9.shape[0]; ks = jax.random.split(key, 2 * B); act = jnp.take_along_axis(amap, a9[..., None], 2)[..., 0]
@@ -69,19 +70,19 @@ def main_gen(tp, out, rows, teacher, other, B=4096, K=1024, T=64, seed=7):
     @jax.jit
     def roll(pt, po, s, key):
         def f(s, k):
-            ka, kb, kc, kd = jax.random.split(k, 4); o, m, am = view(s); x, mk = o.reshape(2 * B, -1), m.reshape(2 * B, 9); z = mask_(jnet.forward(pt, x)[0], mk); a = jax.random.categorical(ka, z); a = a.at[oi].set(jax.random.categorical(kb, mask_(jnet.forward(po, x[oi])[0], mk[oi])))
-            s, d, w, cap = env_step(TM, s, a.reshape(B, 2), am, kc); i = jax.random.permutation(kd, 2 * B)[:K]; return s, (x[i], mk[i], jax.nn.softmax(z[i]), i, d, w, cap)
+            ka, kb, kc, kd = jax.random.split(k, 4); o, m, am = view(s); own = sheet(s).reshape(2 * B, -1); x, mk = o.reshape(2 * B, -1), m.reshape(2 * B, 9); z = mask_(jnet.forward(pt, x)[0], mk); a = jax.random.categorical(ka, z); a = a.at[oi].set(jax.random.categorical(kb, mask_(jnet.forward(po, x[oi])[0], mk[oi])))
+            s, d, w, cap = env_step(TM, s, a.reshape(B, 2), am, kc); i = jax.random.permutation(kd, 2 * B)[:K]; return s, (x[i], mk[i], jax.nn.softmax(z[i]), i, d, w, cap, own[i])
         return jax.lax.scan(f, s, jax.random.split(key, T))
     key = jax.random.key(seed, impl="rbg"); key, k = jax.random.split(key); s = jax.jit(lambda k: start(TM, B, k))(k); cnt = np.zeros(B, np.int64); res = {}; R = []; n = 0; t0 = time.time()
     while n < rows * 1.05:
-        key, k = jax.random.split(key); s, y = roll(pt, po, s, k); x, m, pi, i, d, w, cap = map(np.asarray, y)
+        key, k = jax.random.split(key); s, y = roll(pt, po, s, k); x, m, pi, i, d, w, cap, own = map(np.asarray, y)
         for t in range(T):
-            ok = m[t].sum(1) > 1; j = i[t][ok]; R.append((x[t][ok], m[t][ok], pi[t][ok], cnt[j // 2] * B + j // 2, j % 2)); n += len(j)
+            ok = m[t].sum(1) > 1; j = i[t][ok]; R.append((x[t][ok], m[t][ok], pi[t][ok], cnt[j // 2] * B + j // 2, j % 2, own[t][ok])); n += len(j)
             for e in np.flatnonzero(d[t]): res[cnt[e] * B + e] = 9 if cap[t][e] else int(w[t][e])
             cnt += d[t]
-    x, m, pi, gid, seat = (np.concatenate(c) for c in zip(*R)); del R; w = np.array([res.get(g, 7) for g in gid]); keep = np.flatnonzero(w != 7)[:rows]; x, m, pi, gid, seat, w = x[keep], m[keep], pi[keep], gid[keep], seat[keep], w[keep]
+    x, m, pi, gid, seat, own = (np.concatenate(c) for c in zip(*R)); del R; w = np.array([res.get(g, 7) for g in gid]); keep = np.flatnonzero(w != 7)[:rows]; x, m, pi, gid, seat, w = x[keep], m[keep], pi[keep], gid[keep], seat[keep], w[keep]; own = own[keep]
     z = np.where(w == 9, -1, np.where(seat == 0, w, -w)).astype(np.float32); act = pi.argmax(1); u, inv = np.unique(gid, return_inverse=True); g = (np.random.default_rng(0).permutation(len(u)) % 2600)[inv]
-    for n_, v in dict(x=x.astype(np.float32), mask=m, pi=pi.astype(np.float32), z=z, forced=np.zeros(len(x), bool), act=act).items(): np.save(f"{out}/{n_}.npy", v)
+    for n_, v in dict(x=x.astype(np.float32), own=own.astype(np.float32), mask=m, pi=pi.astype(np.float32), z=z, forced=np.zeros(len(x), bool), act=act).items(): np.save(f"{out}/{n_}.npy", v)
     with open(out + "/text.jsonl", "w") as f: f.writelines(f'{{"i": {i}, "g": {b}, "state": ""}}\n' for i, b in enumerate(g))
     print(f"GEN_DONE rows {len(x)} games {len(u)} switch {(act >= 4).mean():.3f} pi on switches {pi[:, 4:].sum(1).mean():.3f} top prob {pi.max(1).mean():.3f} mean z {z.mean():.3f} options {m.sum(1).mean():.2f} capped {(w == 9).mean():.4f} {time.time()-t0:.0f}s", flush=True)
 if __name__ == "__main__":
