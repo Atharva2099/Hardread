@@ -29,19 +29,22 @@ State → Featurizer → Policy → Validated Action → Reward
 Two players for Gen 4 random battles on Pokémon Showdown, a two-player game with hidden information and simultaneous moves:
 
 - **net:** a 1.4M-parameter Transformer. It first learns to copy a search bot, then improves by playing itself in our own GPU simulator.
-- **qwen:** Qwen3-0.6B with a LoRA adapter, taught by the net.
+- **qwen:** Qwen3-0.6B, a small pretrained language model. It reads the battle as text and learns by copying the net's choices. It sees only what a player sees, with no damage estimates.
 
-Win rates against [Foul Play](https://github.com/pmariglia/foul-play), a strong open-source search bot (95% intervals):
+Scores (a draw counts as half a win) against [Foul Play](https://github.com/pmariglia/foul-play), a strong open-source search bot (95% intervals):
 
 | Player | Foul Play gets 0.1 s per move | Foul Play gets 1 s per move |
 |---|---|---|
 | net | **60.4%** (58.2–62.5), 2,000 games | **56.9%** (54.7–59.0), 2,000 games |
-| qwen | **52.6%** (48.2–56.9), 500 games, one training run | not tested |
+| qwen | **55.7%**, average of three training runs (55.3%, 56.1%, 55.5%), 2,000 games each | not tested |
+| qwen, earlier LoRA version with damage estimates | 51.7% (49.5–53.9), 2,000 games | 52.2% (45.4–59.1), 200 games |
 
 - **Simulator:** written in JAX. It matched Showdown on every turn in 99.8% of 15,936 test games. Full training runs at up to about 124,000 decisions/s on one A100 with a smaller network, and 45,000–83,000 with the 1.4M one.
+- **Why qwen learns so well:** random-weight models trained on the same 3M positions scored far lower: 40.2% for a small net, and 16–18% for qwen's own architecture, which may be under-tuned. Replacing every Pokémon, move, type, item and ability name with a wrong one did not hurt pretrained qwen (55.8%, one run), so knowing the names is not the explanation.
+- **Speed:** training qwen went from 77 to 198 positions/s on the same A100. Self-play went from about 2,600 decisions/s on 32 CPU cores to about 124,000 on one GPU, with different networks.
 - **Teacher comparison:** the net and Foul Play were about equally strong when they labeled the same positions, but students taught by the net won more: 29.0% against 19.4%, averaged over three training runs each.
 
-Read more: [code and results](VGC/gpu_selfplay/README.md) · [teacher comparison](docs/equal_teachers.md) · [log of every run](docs/run_log.md). Trained weights for these two players are not published yet.
+Read more: [code and results](VGC/gpu_selfplay/README.md) · [why qwen learns so well](docs/why_qwen_learns.md) · [speed measurements](docs/performance.md) · [teacher comparison](docs/equal_teachers.md) · [log of every run](docs/run_log.md). Trained weights for these two players are not published yet.
 
 **Earlier work:** an OpenEnv environment and a GRPO-trained Qwen3-4B adapter. In our later benchmark that adapter won 4% of 50 games against a scripted bot (SimpleHeuristics), so it is kept as a demo only. [Live demo](https://huggingface.co/spaces/Atharva2099/Hardread) | [GRPO weights](https://huggingface.co/Atharva2099/openenv-smogon-rl) | [details](VGC/README.md)
 

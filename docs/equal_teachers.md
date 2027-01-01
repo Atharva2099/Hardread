@@ -133,6 +133,8 @@ The same student and settings, trained on larger sets of self-play positions. Ha
 | 1.0M | run B | 40.3% (36.1–44.7) | 89.3% | 76.6% | 70.2% | 58395 |
 | 3.0M | `sim_M_lam1500` | **52.6%** (48.2–56.9) | 91.7% | 82.4% | 71.5% | 58433 |
 
+The 3.0M model scored 51.7% (49.5–53.9) on 2,000 new games against Foul Play on 2026-12-30 (job 58810). Later runs with all weights trained are in [why_qwen_learns.md](why_qwen_learns.md).
+
 From 181k to 1.0M only the amount of data changed. The 3.0M run also used a stronger teacher (60.4% against Foul Play, 2,000 games), so its gain cannot be credited to data alone. There is no matching test with this many Foul Play labels, so this table does not compare teachers.
 
 ## What this supports

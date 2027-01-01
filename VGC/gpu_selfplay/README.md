@@ -21,12 +21,18 @@ These are historical measurements, not results from the CPU tests here.
   (61.0% and 59.8%; 55.2% and 58.5%). The likely-moves version won 62.2%
   (59.1–65.1) and 59.4% (56.3–62.4) over 1,000 games each. The gains over
   the former policy in the same jobs, 2.4 and 0.9 points, are within noise.
-- **Qwen3-0.6B against Foul Play:** 52.6% (48.2–56.9) at 0.1 s per move, 500
-  games, one training run on 3.0M self-play positions labeled by the 1.4M
-  policy. It chose the policy's top move on 71.5% of test positions. Not
-  tested at 1 s.
+- **Qwen3-0.6B against Foul Play:** 55.7% at 0.1 s per move, the average of
+  three training runs (55.3%, 56.1%, 55.5%) with 2,000 games each. All
+  weights trained on 3.0M self-play positions labeled by the 1.4M policy,
+  from text that shows only what a player sees. It chose the policy's top
+  move on about 75% of test positions. Not tested at 1 s.
+- **Earlier LoRA version,** whose text includes damage estimates: 52.6%
+  (48.2–56.9) over 500 games and 51.7% (49.5–53.9) over 2,000 new ones at
+  0.1 s; 52.2% (45.4–59.1) over 200 games at 1 s. One training run.
 
 Every run, including failed ones, is in the [run log](../../docs/run_log.md).
+More: [pretrained against blank models](../../docs/why_qwen_learns.md) and
+[speed measurements](../../docs/performance.md).
 
 PokeJAX (Karten et al., COLM 2026, “Automatic Generation of High-Performance
 RL Environments”) is prior GPU work reporting higher throughput. See
@@ -44,6 +50,8 @@ RL Environments”) is prior GPU work reporting higher throughput. See
   `play2.py` through `play4.py` register players, and `arena.py` runs live
   matches. `tokens.py` and `text_short.py` encode positions. `rate.py`,
   `sharpen.py` and `train_qw4*.py` prepare labels and train Qwen.
+- `knowledge/`: the pretrained-against-blank experiments, with their own
+  [README](knowledge/README.md).
 - `tests/`: CPU checks. `.slurm` files are Bash launchers, not resource
   requests. Supply scheduling options separately, with the absolute
   experiment root as the first script argument and an existing fresh run
@@ -92,7 +100,7 @@ records each player's messages for the observation check.
 bash VGC/benchmarks/smogon_bench/setup_showdown.sh
 node "$D/trace.js" "$SD" "$RUN/trace.jsonl" "$GAMES" "$SEED" "$RUN/views.jsonl"
 JAX_PLATFORMS=cpu "$J" "$D/check.py" "$RUN/trace.jsonl"
-"$P" "$D/views.py" "$RUN/views.jsonl" "$RUN/views.npz"
+PYTHONPATH="$PYTHONPATH:$S/knowledge" "$P" "$D/views.py" "$RUN/views.jsonl" "$RUN/views.npz"
 "$J" "$D/check_view.py" "$RUN/trace.jsonl" "$RUN/views.npz"
 # Random legal moves, large batches: use a GPU.
 "$J" "$D/bench.py" "$RUN/trace.jsonl"
@@ -142,7 +150,8 @@ node "$D/teams.js" "$SD" "$RUN/teams.jsonl" "$GAMES" "$SEED"
 For likely moves, run `"$J" "$D/sp.py" grow "$RUN/net/net.npz" "$RUN/grown.npz"`
 and repeat `train` with the grown input and a fresh output directory. The
 new weights start at zero. For synthetic labels use `sp.py gen TEAMS.npy
-NEW_OUT ROWS TEACHER.npz OTHER.npz`. `gen4sim/gpu.slurm` accepts the same
+NEW_OUT ROWS TEACHER.npz OTHER.npz`. It also writes `own.npy`: our own
+stats and PP, which `x.npy` does not hold. `gen4sim/gpu.slurm` accepts the same
 subcommands and expands `RUN/` and `PREP/` (the latter is `runs/sim_prep1/`).
 `prep.slurm` assumes the historical `bc_full1` and `sp2_full1` checkpoints.
 

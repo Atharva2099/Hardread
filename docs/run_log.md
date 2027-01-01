@@ -1,6 +1,6 @@
 # Run log
 
-Every training, data and test run in this project, from the first November baselines to 2026-12-26.
+Every training, data and test run in this project, from the first November baselines to 2026-12-31.
 
 The cluster tables were generated from the job logs, the Slurm accounting and the benchmark JSON files. The explanations were written by hand from the same logs, the submitted commands and the working notes. Where something was not recorded, this file says so.
 
@@ -30,15 +30,18 @@ Both are tested against **Foul Play**, a strong open-source search bot.
 |---|---|---|
 | net, normal (`sim_M_lam1500`) | **60.4%** (58.2–62.5), 2,000 games | **56.9%** (54.7–59.0), 2,000 games |
 | net, likely-moves input (`sim_M_bel1500`) | 62.2% (59.1–65.1), 1,000 games | 59.4% (56.3–62.4), 1,000 games |
-| qwen, 3.0M positions (`qw5_06b_net3m`) | **52.6%** (48.2–56.9), 500 games | not tested |
+| **qwen, all weights trained, player's view only** (`know_big_ae1`, `know_rep_s1`, `know_rep_s2b`) | **55.7%**, average of three training runs (55.3%, 56.1%, 55.5%), 2,000 games each | not tested |
+| qwen, earlier LoRA version with damage estimates (`qw5_06b_net3m`) | 52.6% (48.2–56.9), 500 games; **51.7%** (49.5–53.9) on 2,000 new games | 52.2% (45.4–59.1), 200 games |
 
 What we learned:
 
 1. **Speed made the difference for the net.** Self-play went from about 2,600 decisions/s on 32 CPU cores to about 124,000 on one A100. The networks and hardware differ, so the ratio is approximate.
 2. **The update recipe mattered.** Run C and run B started from the same net and had the same number of decisions. Run C won 55.3% against B in the simulator.
 3. **The teacher mattered for qwen.** With the same 181,138 positions, labels from the net gave 29.0% and labels from Foul Play gave 19.4% (three training runs each). See [equal_teachers.md](equal_teachers.md).
-4. **More self-play data went with a stronger qwen:** 30.9% with 181k positions, 40.3% with 1.0M, 52.6% with 3.0M. The last step also used a stronger teacher, so it is not a clean test of data size. Each is one training run.
+4. **More self-play data went with a stronger qwen:** 30.9% with 181k positions, 40.3% with 1.0M, 52.6% with 3.0M. The last step also used a stronger teacher, so it is not a clean test of data size. Each is one training run. The last one scored 51.7% on a 2,000-game retest.
 5. **The likely-moves input is not a clear gain** over the normal net: 2.4 points at 0.1 s and 0.9 points at 1 s in the same jobs, both within noise.
+6. **Pretraining made qwen a much better student** than every blank model we trained on the same positions, but real names did not matter: with all names swapped it scored 55.8%. The blank models may be under-tuned. See [why_qwen_learns.md](why_qwen_learns.md).
+7. **Training qwen became 2.6× faster** with compiled layers, flash attention and similar-length batches. See [performance.md](performance.md).
 
 ## How to read this
 
@@ -54,7 +57,7 @@ What we learned:
 - **Run names** are folder names on the cluster. The folders (checkpoints, data, logs) are not in this repository.
 - `$G` stands for the experiment root on the cluster.
 
-Total for the 86 project jobs below: about 65 GPU hours and 1,644 reserved CPU-core hours.
+Total for the 109 finished project jobs below: about 128 GPU hours and 2,897 reserved CPU-core hours. One more job was still running on 2026-12-31.
 
 ## How the nets are related
 
@@ -143,7 +146,7 @@ The project moved to copying Foul Play and GPU self-play before the planned 10M-
 
 ## All cluster jobs
 
-"Failed" and "cancelled" jobs are kept. Three one-second utility jobs (58050, 58102, 58115: shell, disk and network checks) are left out.
+"Failed" and "cancelled" jobs are kept. Three one-second utility jobs (58050, 58102, 58115: shell, disk and network checks) and jobs from other projects are left out.
 
 | Job | Run | Started | Took | Machine | Status | Purpose | Outcome |
 |---|---|---|---|---|---|---|---|
@@ -225,7 +228,7 @@ The project moved to copying Foul Play and GPU self-play before the planned 10M-
 | 58418 | `qw5_06b_sharp` | 12-25 17:03 | 40m 57s | 1 GPU, 20 CPU, 96G | completed | Foul Play's ratings made as confident as run B's | 21.2%: confidence alone does not explain the gap |
 | 58422 | `fp_long2` | 12-25 17:45 | 30m 53s | 80 CPU, 120G | completed | `sim_M_lam1500` against Foul Play at 1 s | 55.2% |
 | 58432 | `qwnet_data3` | 12-25 18:53 | 2m 29s | 1 GPU, 8 CPU, 180G | completed | Generate positions rated by `sim_M_lam1500` | 3.26M positions from 380,062 games in 142 s |
-| 58433 | `qw5_06b_net3m` | 12-25 18:56 | 8h 35m | 1 GPU, 20 CPU, 160G | completed | 0.6B on 3.0M of those positions | **52.6%**, our best Qwen |
+| 58433 | `qw5_06b_net3m` | 12-25 18:56 | 8h 35m | 1 GPU, 20 CPU, 160G | completed | 0.6B on 3.0M of those positions | **52.6%**, our best Qwen at the time. 51.7% on a 2,000-game retest (58810) |
 | 58437 | `qw6_06b_bot_s1` | 12-25 21:25 | 40m 56s | 1 GPU, 20 CPU, 96G | completed | Repeat of `qw4_06b`, seed 1 | 18.7% |
 | 58438 | `qw6_06b_net_s1` | 12-25 22:06 | 41m 07s | 1 GPU, 20 CPU, 96G | completed | Repeat of `qw5_06b_relabel`, seed 1 | 28.2% |
 | 58439 | `qw6_06b_bot_s2` | 12-25 22:47 | 40m 55s | 1 GPU, 20 CPU, 96G | completed | Repeat of `qw4_06b`, seed 2 | 22.1% |
@@ -233,6 +236,30 @@ The project moved to copying Foul Play and GPU self-play before the planned 10M-
 | 58443 | `fp_M_bel1500_1s` | 12-26 00:09 | 1h 01m | 80 CPU, 120G | completed | Likely-moves net and control at 1 s | 59.4% vs 58.5% |
 | 58445 | `qw6_06b_copy_s0` | 12-26 01:10 | 41m 02s | 1 GPU, 20 CPU, 96G | completed | 0.6B taught by `netM`, which copies Foul Play | 21.5% despite matching its teacher on 73.4% of moves |
 | 58446 | `fp_copynet` | 12-26 01:51 | 3m 26s | 80 CPU, 120G | completed | 1,000-game re-test of `netM` | 28.0% |
+| 58551 | `qwen_showcase1` | 12-26 18:02 | 20m 48s | 1 GPU, 20 CPU, 64G | completed | Play the LoRA qwen against Foul Play at 1 s and save every game | 52.2% (45.4–59.1) over 200 games. One win is written up in [showcase_game](showcase_game/README.md) |
+| 58705 | `know_timing1` | 12-28 19:54 | 7m 03s | 1 GPU, 20 CPU, 96G | completed | Time five student models on the names-only inputs | Small net about 4,100 positions/s, blank body on numbers 414, text models 45 |
+| 58706 | `know_tune1` | 12-28 20:16 | 2h 18m | 1 GPU, 20 CPU, 96G | completed | Learning rates and fact training, names-only inputs | No model passed 34% teacher match; always picking by option position gives 23% |
+| 58707 | `know_check1` | 12-28 22:13 | 29m 00s | 1 GPU, 20 CPU, 128G | cancelled | Does more data or more passes rescue the names-only inputs? | Cancelled by us. The small net reached only 40% teacher match with 3M positions, so we dropped this design |
+| 58708 | `know_main1` | 12-28 22:43 | 9h 51m | 1 GPU, 20 CPU, 96G | completed | Round 1: five models, three seeds each, 181k positions with damage estimates | A 29.5%, B 30.8%, C 0.7%, D 13.0%, E 19.9% |
+| 58761 | `know_probe1` | 12-29 11:01 | 23m 28s | 1 GPU, 12 CPU, 96G | completed | Look inside the round 1 models | Models mostly follow the damage numbers in the text |
+| 58762 | `know_cfix1` | 12-29 11:11 | 2h 02m | 1 GPU, 20 CPU, 64G | completed | Six easier setups for blank qwen on text | None rescued it: at best 27% teacher match |
+| 58763 | `know_speed1` | 12-29 11:24 | 0m 11s | 1 GPU, 12 CPU, 64G | failed | Find the slow parts of qwen training | Failed: flash attention refused the attention mask that the library builds |
+| 58764 | `know_probe2b` | 12-29 11:25 | 5m 23s | 1 GPU, 12 CPU, 96G | completed | Change names or damage numbers and watch the choice | Choices follow the numbers and barely react to the opponent's name |
+| 58765 | `know_speed2` | 12-29 11:30 | 13m 46s | 1 GPU, 12 CPU, 64G | completed | Speed benchmark after removing the mask | 77 → 198 positions/s, see [performance.md](performance.md) |
+| 58766 | `know_par1` | 12-29 11:45 | 1m 10s | 1 GPU, 12 CPU, 64G | completed | Does the fast path give the same answers? | Same choice as full precision on 99.75% of positions (old path 99.5%) |
+| 58767 | `know_fast1` | 12-29 11:48 | 3m 38s | 1 GPU, 12 CPU, 64G | completed | First real training on the fast path | 195 positions/s, against 75 in round 1 |
+| 58775 | `know_screen_tune1` | 12-29 14:36 | 38m 44s | 1 GPU, 16 CPU, 64G | completed | Learning rates and new facts for the player's view | A 1e-5, E 3e-4. B still failed on unseen type pairs, so B was dropped from the 3M runs |
+| 58777 | `know_big_c1` | 12-29 14:47 | 6h 32m | 1 GPU, 20 CPU, 96G | completed | C, 3M positions, seed 0 | 23.1% over 500 games |
+| 58778 | `know_big_ae1` | 12-29 15:15 | 6h 57m | 1 GPU, 20 CPU, 96G | completed | E and A, 3M positions, seed 0 | A 57.2%, E 36.3% over 500 games. E's input leaked damage information |
+| 58809 | `know_eval_ae1` | 12-30 00:15 | 57m 04s | 1 GPU, 20 CPU, 64G | completed | Retest A and E on 2,000 new games | A 55.3%, E 39.8% (leaked input) |
+| 58810 | `know_eval_oc1` | 12-30 00:15 | 53m 44s | 1 GPU, 20 CPU, 64G | completed | Retest the LoRA qwen and C on 2,000 new games | LoRA qwen 51.7%, C 20.0% |
+| 58826 | `know_probe3a` | 12-30 01:30 | 11m 51s | 1 GPU, 20 CPU, 96G | completed | Change types and abilities and watch the choice | All models use type matchups; A reacts most among the text models |
+| 58827 | `know_rep_s1` | 12-30 01:42 | 14h 38m | 1 GPU, 20 CPU, 96G | completed | E, A and C again, seed 1 | A 56.1%, C 15.1%, E 41.8% (leaked input) |
+| 58838 | `know_efix1` | 12-30 09:43 | 1h 53m | 1 GPU, 20 CPU, 96G | completed | E with the leak fixed, three seeds | 38.9%, 39.4%, 42.3% |
+| 58839 | `know_rep_s2b` | 12-31 06:45 | — | 1 GPU, 20 CPU, 96G | running | A and C again, seed 2 | A 55.5%; C still training when this was written |
+| 58840 | `know_d3m1` | 12-30 16:20 | 2h 32m | 1 GPU, 20 CPU, 96G | completed | D, 3M positions, player's view | 16.2% |
+| 58841 | `know_swap1` | 12-30 18:53 | 7h 26m | 1 GPU, 20 CPU, 96G | completed | A with every name swapped for a wrong one | 55.8%, the same as with real names |
+| 58844 | `know_sheet1` | 12-31 02:19 | 4h 25m | 1 GPU, 20 CPU, 180G | completed | Does a fuller view help? Three texts, two seeds, 181k positions | No: 24.5%, 23.4% and 24.6% |
 
 ## What we did, in order
 
@@ -414,6 +441,18 @@ All use Qwen3-0.6B, the same settings and 500 test games per opponent. "Same pos
 | `qwnet_data1` | `sim_M_ctl500` (run B) | 1,100,000 | 135,235 | 84 s | 30.9% | 0.840 |
 | `qwnet_data3` | `sim_M_lam1500` | 3,260,000 | 380,062 | 142 s | 31.1% | 0.810 |
 
+### 10. Why does qwen learn so well? (`know_*`)
+
+Full results, limits and corrections: [why_qwen_learns.md](why_qwen_learns.md). Five students copy the same teacher: pretrained qwen (A), qwen taught Pokémon facts first (B), blank qwen on text (C), blank qwen body on numbers (D) and a blank copy of the small net (E). All weights are trained, so these runs are not directly comparable with the LoRA runs above.
+
+1. **Names-only inputs (`know_timing1`, `know_tune1`, `know_check1`)** were too hard to learn from. Dropped.
+2. **Round 1 (`know_main1`)** went back to the earlier inputs with damage estimates, at 181k positions. Pretrained qwen beat blank qwen clearly, but the probes (`know_probe1`, `know_probe2b`) showed the models mostly follow the damage numbers.
+3. **Speed (`know_speed*`, `know_par1`, `know_fast1`)** made 3M-position runs affordable: 10.9 h projected before, 4.2 h after, on the same text.
+4. **Player's view at 3M positions (`know_big_*`, `know_rep_*`, `know_efix1`, `know_d3m1`).** Averages: A 55.7%, E 40.2%, C 17.6% (two runs so far), D 16.2% (one run).
+5. **Swapped names (`know_swap1`).** 55.8%, so knowing the real names did not matter at this data size.
+6. **A fuller view (`know_sheet1`)** with our other stats, PP and status turns gave no gain.
+
+On 2026-12-30 we also compared the simulator's view with real Showdown again, on 60 new games run locally: all 5,261 decisions matched, including the new stats and PP.
 ## Net: GPU self-play settings and curves
 
 Shared by all runs: PPO, 4,096 battles at once, 64 turns per update, about 353,000 usable decisions per update, entropy bonus 0.01, value weight 0.5, Adam (0.9, 0.999, ε 1e-5). Half the battles are pure self-play; in the other half the opponent is one of four nets (the latest snapshot plus three older ones, picked more often if they are hard to beat). Battles stop after 300 turns. The learning rate stays flat, then falls linearly to 5% of its value over the final share shown.
@@ -610,6 +649,46 @@ Loss is cross-entropy to that run's own labels. Do not compare it between runs w
 | 58443 | `fp_M_bel1500_1s` | sim_M_lam1500 | 1 s | 58.5% (55.4–61.5) | 1000 | 0 | 35.2 | 4.2 |
 | 58445 | `qw6_06b_copy_s0` | qs_06b_copy_s0:short | 0.1 s | 21.5% (18.1–25.3) | 500 | 0 | 26.2 | 44.6 |
 | 58446 | `fp_copynet` | bc_full1/netM | 0.1 s | 28.0% (25.3–30.9) | 1000 | 0 | 29.6 | 2.8 |
+| 58551 | `qwen_showcase1` | qs_06b_net3m:short | 1 s | 52.2% (45.4–59.1) | 200 | 0 | 33.6 | 37.9 |
+| 58708 | `know_main1` | know_main1/E_s0 | 0.1 s | 24.6% (21.0–28.6) | 500 | 0 | 28.6 | 4.2 |
+| 58708 | `know_main1` | know_main1/D_s0 | 0.1 s | 16.2% (13.2–19.7) | 500 | 0 | 26.1 | 24.8 |
+| 58708 | `know_main1` | know_main1/A_s0 | 0.1 s | 27.4% (23.7–31.5) | 500 | 0 | 29.5 | 24.7 |
+| 58708 | `know_main1` | know_main1/B_s0 | 0.1 s | 29.4% (25.6–33.5) | 500 | 0 | 30.3 | 24.5 |
+| 58708 | `know_main1` | know_main1/C_s0 | 0.1 s | 1.0% (0.4–2.3) | 500 | 0 | 21.2 | 24.5 |
+| 58708 | `know_main1` | know_main1/E_s1 | 0.1 s | 13.6% (10.9–16.9) | 500 | 0 | 25.8 | 4.1 |
+| 58708 | `know_main1` | know_main1/D_s1 | 0.1 s | 12.0% (9.4–15.1) | 500 | 0 | 23.4 | 24.5 |
+| 58708 | `know_main1` | know_main1/A_s1 | 0.1 s | 30.1% (26.2–34.3) | 500 | 0 | 29.6 | 24.3 |
+| 58708 | `know_main1` | know_main1/B_s1 | 0.1 s | 27.5% (23.8–31.6) | 500 | 0 | 28.9 | 24.7 |
+| 58708 | `know_main1` | know_main1/C_s1 | 0.1 s | 0.4% (0.1–1.4) | 500 | 0 | 20.9 | 24.0 |
+| 58708 | `know_main1` | know_main1/E_s2 | 0.1 s | 21.5% (18.1–25.3) | 500 | 0 | 29.4 | 4.1 |
+| 58708 | `know_main1` | know_main1/D_s2 | 0.1 s | 10.8% (8.4–13.8) | 500 | 0 | 22.2 | 24.9 |
+| 58708 | `know_main1` | know_main1/A_s2 | 0.1 s | 30.9% (27.0–35.1) | 500 | 0 | 29.3 | 24.4 |
+| 58708 | `know_main1` | know_main1/B_s2 | 0.1 s | 35.6% (31.5–39.9) | 500 | 0 | 29.8 | 24.2 |
+| 58708 | `know_main1` | know_main1/C_s2 | 0.1 s | 0.8% (0.3–2.0) | 500 | 0 | 21.6 | 24.3 |
+| 58777 | `know_big_c1` | know_big_c1/C | 0.1 s | 23.1% (19.6–27.0) | 500 | 1 | 29.3 | 20.3 |
+| 58778 | `know_big_ae1` | know_big_ae1/E (leaked input) | 0.1 s | 36.3% (32.2–40.6) | 500 | 0 | 32.2 | 4.0 |
+| 58778 | `know_big_ae1` | know_big_ae1/A | 0.1 s | 57.2% (52.8–61.5) | 500 | 0 | 33.2 | 19.6 |
+| 58809 | `know_eval_ae1` | know_big_ae1/A | 0.1 s | 55.3% (53.1–57.5) | 2000 | 0 | 33.1 | 21.0 |
+| 58809 | `know_eval_ae1` | know_big_ae1/E (leaked input) | 0.1 s | 39.8% (37.7–42.0) | 2000 | 0 | 32.9 | 4.6 |
+| 58810 | `know_eval_oc1` | qs_06b_net3m:short | 0.1 s | 51.7% (49.5–53.9) | 2000 | 0 | 32.9 | 45.1 |
+| 58810 | `know_eval_oc1` | know_big_c1/C | 0.1 s | 20.0% (18.3–21.8) | 2000 | 1 | 28.7 | 20.4 |
+| 58827 | `know_rep_s1` | know_rep_s1/E (leaked input) | 0.1 s | 41.8% (39.6–44.0) | 2000 | 1 | 31.7 | 4.3 |
+| 58827 | `know_rep_s1` | know_rep_s1/A | 0.1 s | 56.1% (53.9–58.3) | 2000 | 0 | 33.4 | 20.8 |
+| 58827 | `know_rep_s1` | know_rep_s1/C | 0.1 s | 15.1% (13.6–16.8) | 2000 | 0 | 26.4 | 20.7 |
+| 58838 | `know_efix1` | know_efix1/E_s0 | 0.1 s | 38.9% (36.8–41.1) | 2000 | 1 | 32.7 | 4.3 |
+| 58838 | `know_efix1` | know_efix1/E_s1 | 0.1 s | 39.4% (37.3–41.5) | 2000 | 0 | 32.3 | 4.3 |
+| 58838 | `know_efix1` | know_efix1/E_s2 | 0.1 s | 42.3% (40.1–44.5) | 2000 | 0 | 32.7 | 4.2 |
+| 58839 | `know_rep_s2b` | know_rep_s2b/A | 0.1 s | 55.5% (53.4–57.7) | 2000 | 0 | 34.0 | 20.8 |
+| 58840 | `know_d3m1` | know_d3m1/D_s0 | 0.1 s | 16.2% (14.6–17.8) | 2000 | 0 | 27.4 | 21.0 |
+| 58841 | `know_swap1` | know_swap1/A_swap_s0 | 0.1 s | 55.8% (53.6–57.9) | 2000 | 0 | 34.9 | 21.0 |
+| 58844 | `know_sheet1` | know_sheet1/A_screen_s0 | 0.1 s | 24.7% (22.1–27.5) | 1000 | 0 | 27.3 | 20.8 |
+| 58844 | `know_sheet1` | know_sheet1/A_sheet_s0 | 0.1 s | 23.4% (20.9–26.1) | 1000 | 0 | 28.8 | 20.6 |
+| 58844 | `know_sheet1` | know_sheet1/A_sheet6_s0 | 0.1 s | 24.4% (21.9–27.2) | 1000 | 0 | 28.2 | 21.0 |
+| 58844 | `know_sheet1` | know_sheet1/A_screen_s1 | 0.1 s | 24.3% (21.7–27.1) | 1000 | 0 | 28.4 | 20.5 |
+| 58844 | `know_sheet1` | know_sheet1/A_sheet_s1 | 0.1 s | 23.4% (20.9–26.1) | 1000 | 0 | 27.6 | 20.5 |
+| 58844 | `know_sheet1` | know_sheet1/A_sheet6_s1 | 0.1 s | 24.8% (22.2–27.6) | 1000 | 0 | 28.0 | 20.9 |
+
+From 58708 on, scores count a draw as half a win, as above. "Leaked input" marks tests of the small net that could still see damage estimates by mistake. Two 2-game checks in `know_timing1` are left out.
 
 "Retried games" are failed attempts that were played again. "Our ms per move" includes waiting for other games in the batch.
 
@@ -773,11 +852,15 @@ Against scripted bots and older nets on the real Showdown server. `:letter`, `:l
 | `sim_train0` | Too slow, cancelled by us after 12 min | Different table lookup, found with `sim_prof1` |
 | `qwen_fpB_control`, `_control2` | Cancelled by us. The logs give no reason; both ended seconds before a simulator check started | Finished as `qwen_fpB_control3` |
 | `qw4_smokeA`, `qw4_smokeB` | TypeError from a numpy boolean in `text_short.py` | Fixed, checked in `smokeC` and `smokeD` |
+| `know_check1` | Cancelled by us: the names-only inputs held too little to learn from | Back to the earlier inputs |
+| `know_speed1` | `No available kernel`: flash attention does not accept an explicit mask | Pass no mask; padding is on the right, so none is needed |
+| `know_big_ae1`, `know_rep_s1` (small net only) | The small net could still see damage estimates: the code blanked a copy of the array | Fixed, tested, and rerun as `know_efix1` |
 
 ## Known gaps
 
-- **Single training runs.** Only the two main qwen arms have three seeds. Every net in the GPU family and every other qwen arm is one run.
-- **The best qwen changed two things at once:** three times the data and a stronger teacher. It has not been tested with Foul Play at 1 s.
+- **Single training runs.** Three seeds exist for the two teacher arms, for the five round 1 models, and for the small net and pretrained qwen at 3M. Every net in the GPU family, the swapped-names run, D at 3M and the other qwen arms are one run.
+- **Blank models may be under-tuned,** so the gap to pretrained qwen could be smaller than it looks.
+- **The best qwen has not been tested with Foul Play at 1 s.** The earlier LoRA version has, over 200 games.
 - **Copies outside the repository:** superseded experiment scripts, checkpoints, data and raw logs.
 - **Code version per job was not recorded.** The scripts were edited between runs. The committed code is the final version.
 - **After moving the code into this repository,** the CPU tests pass, but the Slurm scripts and the 99.8% Showdown check have not been run again.
